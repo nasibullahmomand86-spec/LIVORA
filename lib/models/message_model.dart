@@ -115,7 +115,9 @@ class LivoraMessage {
     String? mediaUrl,
     String? thumbnailUrl,
     String? replyToMessageId,
+    bool clearReplyToMessageId = false,
     String? replyToText,
+    bool clearReplyToText = false,
     bool? isRead,
     bool? isDelivered,
     bool? isEdited,
@@ -124,7 +126,9 @@ class LivoraMessage {
     bool? isPinned,
     DateTime? createdAt,
     DateTime? updatedAt,
+    bool clearUpdatedAt = false,
     DateTime? readAt,
+    bool clearReadAt = false,
   }) {
     return LivoraMessage(
       messageId: messageId ?? this.messageId,
@@ -135,8 +139,12 @@ class LivoraMessage {
       messageType: messageType ?? this.messageType,
       mediaUrl: mediaUrl ?? this.mediaUrl,
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
-      replyToMessageId: replyToMessageId ?? this.replyToMessageId,
-      replyToText: replyToText ?? this.replyToText,
+      replyToMessageId: clearReplyToMessageId
+          ? null
+          : replyToMessageId ?? this.replyToMessageId,
+      replyToText: clearReplyToText
+          ? null
+          : replyToText ?? this.replyToText,
       isRead: isRead ?? this.isRead,
       isDelivered: isDelivered ?? this.isDelivered,
       isEdited: isEdited ?? this.isEdited,
@@ -144,8 +152,12 @@ class LivoraMessage {
       isForwarded: isForwarded ?? this.isForwarded,
       isPinned: isPinned ?? this.isPinned,
       createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      readAt: readAt ?? this.readAt,
+      updatedAt: clearUpdatedAt
+          ? null
+          : updatedAt ?? this.updatedAt,
+      readAt: clearReadAt
+          ? null
+          : readAt ?? this.readAt,
     );
   }
 }
