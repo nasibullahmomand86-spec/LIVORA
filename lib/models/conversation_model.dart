@@ -121,6 +121,7 @@ class LivoraConversation {
     String? lastMessageText,
     String? lastMessageSenderId,
     DateTime? lastMessageAt,
+    bool clearLastMessageAt = false,
     int? unreadCount,
     bool? isGroup,
     bool? isMuted,
@@ -129,6 +130,7 @@ class LivoraConversation {
     bool? isBlocked,
     DateTime? createdAt,
     DateTime? updatedAt,
+    bool clearUpdatedAt = false,
   }) {
     return LivoraConversation(
       conversationId: conversationId ?? this.conversationId,
@@ -140,7 +142,9 @@ class LivoraConversation {
       lastMessageText: lastMessageText ?? this.lastMessageText,
       lastMessageSenderId:
           lastMessageSenderId ?? this.lastMessageSenderId,
-      lastMessageAt: lastMessageAt ?? this.lastMessageAt,
+      lastMessageAt: clearLastMessageAt
+          ? null
+          : lastMessageAt ?? this.lastMessageAt,
       unreadCount: unreadCount ?? this.unreadCount,
       isGroup: isGroup ?? this.isGroup,
       isMuted: isMuted ?? this.isMuted,
@@ -148,7 +152,9 @@ class LivoraConversation {
       isArchived: isArchived ?? this.isArchived,
       isBlocked: isBlocked ?? this.isBlocked,
       createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
+      updatedAt: clearUpdatedAt
+          ? null
+          : updatedAt ?? this.updatedAt,
     );
   }
 }
