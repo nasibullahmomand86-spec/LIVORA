@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 
 class LivoraUser {
   final String id;
@@ -61,6 +62,7 @@ class LivoraUser {
     bool? isPrivate,
     bool? isFollowing,
     DateTime? lastSeen,
+    bool clearLastSeen = false,
     DateTime? createdAt,
   }) {
     return LivoraUser(
@@ -80,7 +82,7 @@ class LivoraUser {
       isOnline: isOnline ?? this.isOnline,
       isPrivate: isPrivate ?? this.isPrivate,
       isFollowing: isFollowing ?? this.isFollowing,
-      lastSeen: lastSeen ?? this.lastSeen,
+      lastSeen: clearLastSeen ? null : lastSeen ?? this.lastSeen,
       createdAt: createdAt ?? this.createdAt,
     );
   }
