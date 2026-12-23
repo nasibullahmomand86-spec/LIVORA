@@ -165,7 +165,9 @@ class LivoraLive {
     bool? isRecording,
     DateTime? createdAt,
     DateTime? startedAt,
+    bool clearStartedAt = false,
     DateTime? endedAt,
+    bool clearEndedAt = false,
   }) {
     return LivoraLive(
       liveId: liveId ?? this.liveId,
@@ -190,8 +192,12 @@ class LivoraLive {
       allowGuests: allowGuests ?? this.allowGuests,
       isRecording: isRecording ?? this.isRecording,
       createdAt: createdAt ?? this.createdAt,
-      startedAt: startedAt ?? this.startedAt,
-      endedAt: endedAt ?? this.endedAt,
+      startedAt: clearStartedAt
+          ? null
+          : startedAt ?? this.startedAt,
+      endedAt: clearEndedAt
+          ? null
+          : endedAt ?? this.endedAt,
     );
   }
 }
