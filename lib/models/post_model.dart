@@ -141,6 +141,7 @@ class LivoraPost {
     String? visibility,
     DateTime? createdAt,
     DateTime? updatedAt,
+    bool clearUpdatedAt = false,
   }) {
     return LivoraPost(
       postId: postId ?? this.postId,
@@ -162,7 +163,7 @@ class LivoraPost {
       isSponsored: isSponsored ?? this.isSponsored,
       visibility: visibility ?? this.visibility,
       createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
+      updatedAt: clearUpdatedAt ? null : updatedAt ?? this.updatedAt,
     );
   }
 }
