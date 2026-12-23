@@ -104,6 +104,7 @@ class LivoraNotification {
     bool? isArchived,
     DateTime? createdAt,
     DateTime? readAt,
+    bool clearReadAt = false,
   }) {
     return LivoraNotification(
       notificationId: notificationId ?? this.notificationId,
@@ -120,7 +121,7 @@ class LivoraNotification {
       isRead: isRead ?? this.isRead,
       isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt ?? this.createdAt,
-      readAt: readAt ?? this.readAt,
+      readAt: clearReadAt ? null : readAt ?? this.readAt,
     );
   }
 }
