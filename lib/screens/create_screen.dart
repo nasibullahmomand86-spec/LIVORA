@@ -48,7 +48,9 @@ class _CreateScreenState extends State<CreateScreen> {
 
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Post ready for publishing!'),
+                  content: Text(
+  'Your content is ready. Publishing will be available after server setup.',
+),
                 ),
               );
             },
