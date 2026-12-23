@@ -82,6 +82,7 @@ class LivoraFollow {
     bool? isRestricted,
     DateTime? createdAt,
     DateTime? acceptedAt,
+    bool clearAcceptedAt = false,
   }) {
     return LivoraFollow(
       followId: followId ?? this.followId,
@@ -94,7 +95,9 @@ class LivoraFollow {
       isNotified: isNotified ?? this.isNotified,
       isRestricted: isRestricted ?? this.isRestricted,
       createdAt: createdAt ?? this.createdAt,
-      acceptedAt: acceptedAt ?? this.acceptedAt,
+      acceptedAt: clearAcceptedAt
+          ? null
+          : acceptedAt ?? this.acceptedAt,
     );
   }
 }
