@@ -1,0 +1,338 @@
+
+import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+
+  bool isLogin = true;
+  bool isLoading = false;
+  bool hidePassword = true;
+
+  static const Color purple = Color(0xFF9B8CFF);
+  static const Color background = Color(0xFF080B18);
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => isLoading = true);
+
+    try {
+      final auth = FirebaseAuth.instance;
+
+      if (isLogin) {
+        await auth.signInWithEmailAndPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+      } else {
+        final credential =
+            await auth.createUserWithEmailAndPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+
+        await credential.user?.updateDisplayName(
+          _nameController.text.trim(),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      String message;
+
+      switch (e.code) {
+        case 'email-already-in-use':
+          message = 'این ایمیل قبلاً ثبت شده است.';
+          break;
+        case 'invalid-email':
+          message = 'ایمیل واردشده معتبر نیست.';
+          break;
+        case 'weak-password':
+          message = 'رمز عبور ضعیف است.';
+          break;
+        case 'user-not-found':
+        case 'wrong-password':
+        case 'invalid-credential':
+          message = 'ایمیل یا رمز عبور اشتباه است.';
+          break;
+        case 'network-request-failed':
+          message = 'اتصال اینترنت را بررسی کنید.';
+          break;
+        case 'too-many-requests':
+          message = 'تلاش‌های زیاد انجام شده است. کمی بعد دوباره امتحان کنید.';
+          break;
+        default:
+          message = 'خطا رخ داد: ${e.message ?? e.code}';
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا رخ داد: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
+  }
+
+  Widget buildField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    bool password = false,
+    TextInputType keyboard = TextInputType.text,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboard,
+      obscureText: password && hidePassword,
+      validator: validator,
+      style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Colors.white60),
+        prefixIcon: Icon(icon, color: purple),
+        suffixIcon: password
+            ? IconButton(
+                onPressed: () {
+                  setState(() => hidePassword = !hidePassword);
+                },
+                icon: Icon(
+                  hidePassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
+                  color: Colors.white54,
+                ),
+              )
+            : null,
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.06),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.white12),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: purple),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: background,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 30),
+
+                  const Icon(
+                    Icons.public,
+                    size: 70,
+                    color: purple,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  const Text(
+                    'LIVORA',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 34,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 4,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Text(
+                    isLogin
+                        ? 'خوش آمدید! وارد حساب خود شوید'
+                        : 'به خانواده جهانی LIVORA بپیوندید',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 14,
+                    ),
+                  ),
+
+                  const SizedBox(height: 35),
+
+                  if (!isLogin) ...[
+                    buildField(
+                      controller: _nameController,
+                      label: 'نام کامل',
+                      icon: Icons.person_outline,
+                      validator: (value) {
+                        if (value == null || value.trim().length < 2) {
+                          return 'نام خود را درست وارد کنید.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  buildField(
+                    controller: _emailController,
+                    label: 'ایمیل',
+                    icon: Icons.email_outlined,
+                    keyboard: TextInputType.emailAddress,
+                    validator: (value) {
+                      if (value == null ||
+                          !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                              .hasMatch(value.trim())) {
+                        return 'یک ایمیل معتبر وارد کنید.';
+                      }
+                      return null;
+                    },
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  buildField(
+                    controller: _passwordController,
+                    label: 'رمز عبور',
+                    icon: Icons.lock_outline,
+                    password: true,
+                    validator: (value) {
+                      if (value == null || value.length < 8) {
+                        return 'رمز عبور باید حداقل ۸ حرف باشد.';
+                      }
+                      return null;
+                    },
+                  ),
+
+                  if (!isLogin) ...[
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _confirmPasswordController,
+                      obscureText: hidePassword,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        labelText: 'تکرار رمز عبور',
+                        labelStyle:
+                            const TextStyle(color: Colors.white60),
+                        prefixIcon: const Icon(
+                          Icons.lock_reset,
+                          color: purple,
+                        ),
+                        filled: true,
+                        fillColor:
+                            Colors.white.withValues(alpha: 0.06),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value != _passwordController.text) {
+                          return 'رمزهای عبور یکسان نیستند.';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+
+                  const SizedBox(height: 26),
+
+                  SizedBox(
+                    height: 54,
+                    child: ElevatedButton(
+                      onPressed: isLoading ? null : submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: purple,
+                        foregroundColor: background,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: isLoading
+                          ? const CircularProgressIndicator(
+                              color: background,
+                            )
+                          : Text(
+                              isLogin ? 'ورود به حساب' : 'ساخت حساب',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  TextButton(
+                    onPressed: isLoading
+                        ? null
+                        : () {
+                            setState(() {
+                              isLogin = !isLogin;
+                              _formKey.currentState?.reset();
+                            });
+                          },
+                    child: Text(
+                      isLogin
+                          ? 'حساب ندارید؟ ثبت‌نام کنید'
+                          : 'قبلاً حساب ساخته‌اید؟ وارد شوید',
+                      style: const TextStyle(
+                        color: purple,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 25),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
