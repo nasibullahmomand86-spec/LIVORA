@@ -1,5 +1,9 @@
 
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../services/chat_service.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -9,85 +13,11 @@ class MessagesScreen extends StatefulWidget {
 }
 
 class _MessagesScreenState extends State<MessagesScreen> {
+  final ChatService chatService = ChatService();
   final TextEditingController searchController =
       TextEditingController();
 
   int selectedTab = 0;
-
-  final List<Map<String, dynamic>> conversations = [
-    {
-      'name': 'Sarah Williams',
-      'message': 'That video was amazing! ❤️',
-      'time': '2 min',
-      'avatar': 'S',
-      'color': Color(0xFF9B6BFF),
-      'unread': 3,
-      'online': true,
-    },
-    {
-      'name': 'Alex Morgan',
-      'message': 'Are you coming today?',
-      'time': '15 min',
-      'avatar': 'A',
-      'color': Color(0xFF00BFA6),
-      'unread': 1,
-      'online': true,
-    },
-    {
-      'name': 'Emma Johnson',
-      'message': 'Thank you so much!',
-      'time': '1 hour',
-      'avatar': 'E',
-      'color': Color(0xFFFF8A65),
-      'unread': 0,
-      'online': false,
-    },
-    {
-      'name': 'David Smith',
-      'message': 'Voice message',
-      'time': '3 hours',
-      'avatar': 'D',
-      'color': Color(0xFF448AFF),
-      'unread': 0,
-      'online': false,
-    },
-    {
-      'name': 'Olivia Brown',
-      'message': 'See you soon 😊',
-      'time': 'Yesterday',
-      'avatar': 'O',
-      'color': Color(0xFFE85DAB),
-      'unread': 0,
-      'online': true,
-    },
-    {
-      'name': 'James Wilson',
-      'message': 'Shared a photo',
-      'time': 'Yesterday',
-      'avatar': 'J',
-      'color': Color(0xFF9575CD),
-      'unread': 0,
-      'online': false,
-    },
-  ];
-
-  List<Map<String, dynamic>> get filteredConversations {
-    final query = searchController.text.toLowerCase();
-
-    return conversations.where((chat) {
-      final name = chat['name'].toString().toLowerCase();
-
-      if (selectedTab == 1 && chat['unread'] == 0) {
-        return false;
-      }
-
-      if (selectedTab == 2 && chat['online'] != true) {
-        return false;
-      }
-
-      return name.contains(query);
-    }).toList();
-  }
 
   @override
   void dispose() {
@@ -97,8 +27,6 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final chats = filteredConversations;
-
     return Scaffold(
       backgroundColor: const Color(0xFF090B18),
       body: Container(
@@ -119,9 +47,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
               _buildHeader(),
               _buildSearch(),
               _buildTabs(),
-              _buildOnlineFriends(),
               Expanded(
-                child: _buildConversationList(chats),
+                child: _buildConversationList(),
               ),
             ],
           ),
@@ -160,20 +87,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
           ),
           _glassIcon(
             Icons.edit_square,
-            () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('New message feature'),
-                ),
-              );
-            },
+            _openNewChat,
           ),
           const SizedBox(width: 10),
           _glassIcon(
             Icons.more_horiz,
-            () {
-              _showOptions();
-            },
+            _showOptions,
           ),
         ],
       ),
@@ -212,7 +131,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 
   Widget _buildTabs() {
-    final tabs = ['All', 'Unread', 'Online'];
+    final tabs = ['All', 'Archived'];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 20, 18, 12),
@@ -268,137 +187,157 @@ class _MessagesScreenState extends State<MessagesScreen> {
     );
   }
 
-  Widget _buildOnlineFriends() {
-    final onlineUsers = conversations
-        .where((user) => user['online'] == true)
-        .toList();
+  Widget _buildConversationList() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: chatService.watchConversations(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _messageState(
+            'Could not load conversations.',
+            Icons.error_outline,
+          );
+        }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Text(
-                'Active Now',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(width: 8),
-              Icon(
-                Icons.circle,
-                color: Color(0xFF36DC9A),
-                size: 8,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 82,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: onlineUsers.length,
-              separatorBuilder: (_, __) =>
-                  const SizedBox(width: 19),
-              itemBuilder: (context, index) {
-                final user = onlineUsers[index];
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(
+              color: Color(0xFF9B8CFF),
+            ),
+          );
+        }
 
-                return GestureDetector(
-                  onTap: () => _openChat(user),
-                  child: Column(
-                    children: [
-                      Stack(
-                        children: [
-                          _avatar(user, 53),
-                          Positioned(
-                            right: 1,
-                            bottom: 1,
-                            child: Container(
-                              width: 13,
-                              height: 13,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF36DC9A),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: const Color(0xFF11152B),
-                                  width: 2,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        width: 65,
-                        child: Text(
-                          user['name'].toString().split(' ')[0],
-                          maxLines: 1,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+        final conversations = snapshot.data?.docs ?? [];
+
+        final filtered = conversations.where((doc) {
+          final data = doc.data();
+          final archived = data['isArchived'] == true;
+
+          if (selectedTab == 1 && !archived) return false;
+          if (selectedTab == 0 && archived) return false;
+
+          final participants =
+              List<String>.from(data['participantIds'] ?? []);
+
+          final myId = FirebaseAuth.instance.currentUser?.uid;
+
+          final otherId = participants.firstWhere(
+            (id) => id != myId,
+            orElse: () => '',
+          );
+
+          return otherId.isNotEmpty;
+        }).toList();
+
+        if (filtered.isEmpty) {
+          return _messageState(
+            selectedTab == 1
+                ? 'No archived conversations'
+                : 'No conversations yet. Start a new chat!',
+            Icons.chat_bubble_outline,
+          );
+        }
+
+        return Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.035),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(28),
+            ),
+            border: Border(
+              top: BorderSide(
+                color: Colors.white.withOpacity(0.09),
+              ),
             ),
           ),
-        ],
-      ),
-    );
-  }
+          child: ListView.builder(
+            padding: const EdgeInsets.only(top: 15, bottom: 20),
+            itemCount: filtered.length,
+            itemBuilder: (context, index) {
+              final doc = filtered[index];
+              final data = doc.data();
 
-  Widget _buildConversationList(
-    List<Map<String, dynamic>> chats,
-  ) {
-    if (chats.isEmpty) {
-      return const Center(
-        child: Text(
-          'No conversations found',
-          style: TextStyle(color: Colors.white54),
-        ),
-      );
-    }
+              final participants =
+                  List<String>.from(data['participantIds'] ?? []);
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.035),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(28),
-        ),
-        border: Border(
-          top: BorderSide(
-            color: Colors.white.withOpacity(0.09),
+              final myId =
+                  FirebaseAuth.instance.currentUser!.uid;
+
+              final otherId = participants.firstWhere(
+                (id) => id != myId,
+                orElse: () => '',
+              );
+
+              if (otherId.isEmpty) {
+                return const SizedBox.shrink();
+              }
+
+              final query = searchController.text.trim().toLowerCase();
+
+              return FutureBuilder<
+                  DocumentSnapshot<Map<String, dynamic>>>(
+                future: FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(otherId)
+                    .get(),
+                builder: (context, userSnapshot) {
+                  if (!userSnapshot.hasData ||
+                      !userSnapshot.data!.exists) {
+                    return const SizedBox.shrink();
+                  }
+
+                  final user = userSnapshot.data!.data()!;
+
+                  final name =
+                      (user['fullName'] ?? 'LIVORA User').toString();
+
+                  final username =
+                      (user['username'] ?? '').toString();
+
+                  if (query.isNotEmpty &&
+                      !name.toLowerCase().contains(query) &&
+                      !username.toLowerCase().contains(query)) {
+                    return const SizedBox.shrink();
+                  }
+
+                  return _buildChatTile(
+                    conversationId: doc.id,
+                    otherId: otherId,
+                    conversation: data,
+                    user: user,
+                  );
+                },
+              );
+            },
           ),
-        ),
-      ),
-      child: ListView.builder(
-        padding: const EdgeInsets.only(top: 15, bottom: 20),
-        itemCount: chats.length,
-        itemBuilder: (context, index) {
-          final chat = chats[index];
-
-          return _buildChatTile(chat);
-        },
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildChatTile(Map<String, dynamic> chat) {
-    final unread = chat['unread'] as int;
+  Widget _buildChatTile({
+    required String conversationId,
+    required String otherId,
+    required Map<String, dynamic> conversation,
+    required Map<String, dynamic> user,
+  }) {
+    final name = (user['fullName'] ?? 'LIVORA User').toString();
+    final username = (user['username'] ?? '').toString();
+    final image = (user['profileImage'] ?? '').toString();
+
+    final lastMessage =
+        (conversation['lastMessageText'] ?? '').toString();
+
+    final time = _formatTime(conversation['lastMessageAt']);
 
     return InkWell(
-      onTap: () => _openChat(chat),
+      onTap: () {
+        _openChat(
+          conversationId: conversationId,
+          otherId: otherId,
+          user: user,
+        );
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: 18,
@@ -406,14 +345,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
         ),
         child: Row(
           children: [
-            _avatar(chat, 57),
+            _avatar(name, image, 57),
             const SizedBox(width: 13),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    chat['name'],
+                    name,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -422,13 +361,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   ),
                   const SizedBox(height: 7),
                   Text(
-                    chat['message'],
+                    lastMessage.isEmpty
+                        ? '@$username'
+                        : lastMessage,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: unread > 0
-                          ? Colors.white70
-                          : Colors.white38,
+                    style: const TextStyle(
+                      color: Colors.white54,
                       fontSize: 12,
                     ),
                   ),
@@ -436,34 +375,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  chat['time'],
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 10,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                if (unread > 0)
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF885CFF),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '$unread',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-              ],
+            Text(
+              time,
+              style: const TextStyle(
+                color: Colors.white38,
+                fontSize: 10,
+              ),
             ),
           ],
         ),
@@ -471,28 +388,42 @@ class _MessagesScreenState extends State<MessagesScreen> {
     );
   }
 
-  Widget _avatar(Map<String, dynamic> user, double size) {
+  Widget _avatar(String name, String image, double size) {
     return Container(
       width: size,
       height: size,
-      alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            user['color'] as Color,
-            (user['color'] as Color).withOpacity(0.45),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
         shape: BoxShape.circle,
         border: Border.all(
-          color: Colors.white.withOpacity(0.22),
-          width: 1.5,
+          color: Colors.white.withOpacity(0.20),
+        ),
+      ),
+      child: ClipOval(
+        child: image.isNotEmpty
+            ? Image.network(
+                image,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    _avatarLetter(name, size),
+              )
+            : _avatarLetter(name, size),
+      ),
+    );
+  }
+
+  Widget _avatarLetter(String name, double size) {
+    return Container(
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFF925CFF),
+            Color(0xFF596CFF),
+          ],
         ),
       ),
       child: Text(
-        user['avatar'],
+        name.isEmpty ? 'L' : name[0].toUpperCase(),
         style: TextStyle(
           color: Colors.white,
           fontSize: size * 0.40,
@@ -524,15 +455,82 @@ class _MessagesScreenState extends State<MessagesScreen> {
     );
   }
 
-  void _openChat(Map<String, dynamic> user) {
-    setState(() {
-      user['unread'] = 0;
-    });
+  Widget _messageState(String message, IconData icon) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white38, size: 48),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white54),
+          ),
+        ],
+      ),
+    );
+  }
 
-    Navigator.push(
+  String _formatTime(dynamic value) {
+    if (value is! Timestamp) return '';
+
+    final date = value.toDate();
+    final difference = DateTime.now().difference(date);
+
+    if (difference.inMinutes < 1) return 'Now';
+    if (difference.inHours < 1) return '${difference.inMinutes}m';
+    if (difference.inDays < 1) return '${difference.inHours}h';
+    if (difference.inDays == 1) return 'Yesterday';
+
+    return '${date.day}/${date.month}';
+  }
+
+  Future<void> _openChat({
+    required String conversationId,
+    required String otherId,
+    required Map<String, dynamic> user,
+  }) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => LivoraChatScreen(user: user),
+        builder: (_) => LivoraChatScreen(
+          conversationId: conversationId,
+          otherId: otherId,
+          user: user,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openNewChat() async {
+    await showDialog(
+      context: context,
+      builder: (_) => _NewChatDialog(
+        onSelected: (userId, user) async {
+          try {
+            final conversationId =
+                await chatService.createOrGetPrivateConversation(
+              userId,
+            );
+
+            if (!mounted) return;
+
+            Navigator.pop(context);
+
+            _openChat(
+              conversationId: conversationId,
+              otherId: userId,
+              user: user,
+            );
+          } catch (e) {
+            if (!mounted) return;
+
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error: $e')),
+            );
+          }
+        },
       ),
     );
   }
@@ -542,34 +540,16 @@ class _MessagesScreenState extends State<MessagesScreen> {
       context: context,
       backgroundColor: const Color(0xFF191B36),
       builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(
-                  Icons.archive_outlined,
-                  color: Colors.white,
-                ),
-                title: const Text(
-                  'Archived Chats',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () => Navigator.pop(context),
+        return const SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(22),
+            child: Text(
+              'LIVORA Messages',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 17,
               ),
-              ListTile(
-                leading: const Icon(
-                  Icons.settings_outlined,
-                  color: Colors.white,
-                ),
-                title: const Text(
-                  'Message Settings',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () => Navigator.pop(context),
-              ),
-              const SizedBox(height: 12),
-            ],
+            ),
           ),
         );
       },
@@ -577,11 +557,205 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 }
 
+class _NewChatDialog extends StatefulWidget {
+  final Function(String, Map<String, dynamic>) onSelected;
+
+  const _NewChatDialog({
+    required this.onSelected,
+  });
+
+  @override
+  State<_NewChatDialog> createState() => _NewChatDialogState();
+}
+
+class _NewChatDialogState extends State<_NewChatDialog> {
+  final TextEditingController controller = TextEditingController();
+
+  Future<QuerySnapshot<Map<String, dynamic>>>? searchFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    searchFuture = _searchUsers('');
+  }
+
+  Future<QuerySnapshot<Map<String, dynamic>>> _searchUsers(
+    String query,
+  ) {
+    final users = FirebaseFirestore.instance.collection('users');
+
+    if (query.trim().isEmpty) {
+      return users.orderBy('createdAt', descending: true).limit(30).get();
+    }
+
+    final clean = query.trim().toLowerCase();
+
+    return users
+        .orderBy('username')
+        .startAt([clean])
+        .endAt(['$clean\uf8ff'])
+        .limit(20)
+        .get();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: const Color(0xFF191B36),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: SizedBox(
+        height: 470,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            children: [
+              const Text(
+                'New Message',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: controller,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Search by username...',
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: Colors.white54,
+                  ),
+                  filled: true,
+                  fillColor: Colors.white.withOpacity(0.07),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: (value) {
+                  setState(() {
+                    searchFuture = _searchUsers(value);
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: FutureBuilder<
+                    QuerySnapshot<Map<String, dynamic>>>(
+                  future: searchFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState ==
+                        ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF9B8CFF),
+                        ),
+                      );
+                    }
+
+                    if (snapshot.hasError) {
+                      return const Center(
+                        child: Text(
+                          'Could not search users.',
+                          style: TextStyle(color: Colors.white54),
+                        ),
+                      );
+                    }
+
+                    final users = snapshot.data?.docs ?? [];
+                    final myId =
+                        FirebaseAuth.instance.currentUser?.uid;
+
+                    final results = users.where((doc) {
+                      return doc.id != myId;
+                    }).toList();
+
+                    if (results.isEmpty) {
+                      return const Center(
+                        child: Text(
+                          'No users found',
+                          style: TextStyle(color: Colors.white54),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      itemCount: results.length,
+                      itemBuilder: (context, index) {
+                        final doc = results[index];
+                        final user = doc.data();
+
+                        final name =
+                            (user['fullName'] ?? 'LIVORA User').toString();
+
+                        final username =
+                            (user['username'] ?? '').toString();
+
+                        final image =
+                            (user['profileImage'] ?? '').toString();
+
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: const Color(0xFF7655D8),
+                            backgroundImage: image.isNotEmpty
+                                ? NetworkImage(image)
+                                : null,
+                            child: image.isEmpty
+                                ? Text(
+                                    name.isEmpty ? 'L' : name[0],
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          title: Text(
+                            name,
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          subtitle: Text(
+                            '@$username',
+                            style: const TextStyle(
+                              color: Colors.white54,
+                            ),
+                          ),
+                          onTap: () {
+                            widget.onSelected(doc.id, user);
+                          },
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class LivoraChatScreen extends StatefulWidget {
+  final String conversationId;
+  final String otherId;
   final Map<String, dynamic> user;
 
   const LivoraChatScreen({
     super.key,
+    required this.conversationId,
+    required this.otherId,
     required this.user,
   });
 
@@ -591,28 +765,14 @@ class LivoraChatScreen extends StatefulWidget {
 }
 
 class _LivoraChatScreenState extends State<LivoraChatScreen> {
+  final ChatService chatService = ChatService();
+
   final TextEditingController messageController =
       TextEditingController();
 
   final ScrollController scrollController = ScrollController();
 
-  final List<Map<String, dynamic>> messages = [
-    {
-      'text': 'Hey! How are you?',
-      'mine': false,
-      'time': '10:30',
-    },
-    {
-      'text': 'I am doing great! How about you?',
-      'mine': true,
-      'time': '10:32',
-    },
-    {
-      'text': 'Everything is going well 😊',
-      'mine': false,
-      'time': '10:33',
-    },
-  ];
+  bool sending = false;
 
   @override
   void dispose() {
@@ -621,35 +781,46 @@ class _LivoraChatScreenState extends State<LivoraChatScreen> {
     super.dispose();
   }
 
-  void sendMessage() {
+  Future<void> sendMessage() async {
     final text = messageController.text.trim();
 
-    if (text.isEmpty) return;
+    if (text.isEmpty || sending) return;
 
     setState(() {
-      messages.add({
-        'text': text,
-        'mine': true,
-        'time': TimeOfDay.now().format(context),
-      });
+      sending = true;
     });
 
     messageController.clear();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (scrollController.hasClients) {
-        scrollController.animateTo(
-          scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
+    try {
+      await chatService.sendTextMessage(
+        conversationId: widget.conversationId,
+        receiverId: widget.otherId,
+        text: text,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      messageController.text = text;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Message could not be sent: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          sending = false;
+        });
       }
-    });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final user = widget.user;
+
+    final name = (user['fullName'] ?? 'LIVORA User').toString();
+    final image = (user['profileImage'] ?? '').toString();
 
     return Scaffold(
       backgroundColor: const Color(0xFF090B18),
@@ -660,47 +831,37 @@ class _LivoraChatScreenState extends State<LivoraChatScreen> {
         title: Row(
           children: [
             CircleAvatar(
-              backgroundColor: user['color'] as Color,
-              child: Text(
-                user['avatar'],
-                style: const TextStyle(color: Colors.white),
-              ),
+              backgroundColor: const Color(0xFF7655D8),
+              backgroundImage:
+                  image.isNotEmpty ? NetworkImage(image) : null,
+              child: image.isEmpty
+                  ? Text(
+                      name.isEmpty ? 'L' : name[0],
+                      style: const TextStyle(color: Colors.white),
+                    )
+                  : null,
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    user['name'],
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                    ),
-                  ),
-                  Text(
-                    user['online'] == true
-                        ? 'Online'
-                        : 'Offline',
-                    style: TextStyle(
-                      color: user['online'] == true
-                          ? const Color(0xFF36DC9A)
-                          : Colors.white38,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                ),
               ),
             ),
           ],
         ),
         actions: [
           IconButton(
-            onPressed: () => _showCallMessage('Voice call'),
+            onPressed: () => _showUnavailable('Voice call'),
             icon: const Icon(Icons.call_outlined),
           ),
           IconButton(
-            onPressed: () => _showCallMessage('Video call'),
+            onPressed: () => _showUnavailable('Video call'),
             icon: const Icon(Icons.videocam_outlined),
           ),
           const SizedBox(width: 5),
@@ -720,14 +881,55 @@ class _LivoraChatScreenState extends State<LivoraChatScreen> {
         child: Column(
           children: [
             Expanded(
-              child: ListView.builder(
-                controller: scrollController,
-                padding: const EdgeInsets.all(18),
-                itemCount: messages.length,
-                itemBuilder: (context, index) {
-                  final message = messages[index];
+              child: StreamBuilder<
+                  QuerySnapshot<Map<String, dynamic>>>(
+                stream: chatService.watchMessages(
+                  widget.conversationId,
+                ),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Center(
+                      child: Text(
+                        'Could not load messages.',
+                        style: TextStyle(color: Colors.white54),
+                      ),
+                    );
+                  }
 
-                  return _messageBubble(message);
+                  if (snapshot.connectionState ==
+                      ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF9B8CFF),
+                      ),
+                    );
+                  }
+
+                  final messages = snapshot.data?.docs ?? [];
+
+                  if (messages.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'Start your conversation 👋',
+                        style: TextStyle(color: Colors.white54),
+                      ),
+                    );
+                  }
+
+                  return ListView.builder(
+                    reverse: true,
+                    controller: scrollController,
+                    padding: const EdgeInsets.all(18),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      final message = messages[index].data();
+
+                      final mine = message['senderId'] ==
+                          FirebaseAuth.instance.currentUser?.uid;
+
+                      return _messageBubble(message, mine);
+                    },
+                  );
                 },
               ),
             ),
@@ -738,8 +940,16 @@ class _LivoraChatScreenState extends State<LivoraChatScreen> {
     );
   }
 
-  Widget _messageBubble(Map<String, dynamic> message) {
-    final mine = message['mine'] as bool;
+  Widget _messageBubble(
+    Map<String, dynamic> message,
+    bool mine,
+  ) {
+    final text = (message['text'] ?? '').toString();
+
+    final createdAt = message['createdAt'];
+    final time = createdAt is Timestamp
+        ? TimeOfDay.fromDateTime(createdAt.toDate()).format(context)
+        : '';
 
     return Align(
       alignment:
@@ -777,7 +987,7 @@ class _LivoraChatScreenState extends State<LivoraChatScreen> {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              message['text'],
+              text,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 14,
@@ -785,7 +995,7 @@ class _LivoraChatScreenState extends State<LivoraChatScreen> {
             ),
             const SizedBox(height: 5),
             Text(
-              message['time'],
+              time,
               style: const TextStyle(
                 color: Colors.white60,
                 fontSize: 9,
@@ -811,7 +1021,7 @@ class _LivoraChatScreenState extends State<LivoraChatScreen> {
       child: Row(
         children: [
           IconButton(
-            onPressed: () => _showCallMessage('Attachment'),
+            onPressed: () => _showUnavailable('Attachments'),
             icon: const Icon(
               Icons.add_circle_outline,
               color: Color(0xFFAB8AFF),
@@ -843,24 +1053,33 @@ class _LivoraChatScreenState extends State<LivoraChatScreen> {
           ),
           const SizedBox(width: 9),
           GestureDetector(
-            onTap: sendMessage,
+            onTap: sending ? null : sendMessage,
             child: Container(
               width: 45,
               height: 45,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
                   colors: [
                     Color(0xFF925CFF),
                     Color(0xFF596CFF),
                   ],
                 ),
                 shape: BoxShape.circle,
+                color: sending ? Colors.grey : null,
               ),
-              child: const Icon(
-                Icons.send_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
+              child: sending
+                  ? const Padding(
+                      padding: EdgeInsets.all(13),
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.send_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
             ),
           ),
         ],
@@ -868,12 +1087,10 @@ class _LivoraChatScreenState extends State<LivoraChatScreen> {
     );
   }
 
-  void _showCallMessage(String feature) {
+  void _showUnavailable(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          '$feature will be connected to the LIVORA server.',
-        ),
+        content: Text('$feature is not available yet.'),
       ),
     );
   }
