@@ -7,13 +7,24 @@ import 'screens/home_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp();
+  Object? startupError;
 
-  runApp(const LivoraApp());
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    startupError = e;
+  }
+
+  runApp(LivoraApp(startupError: startupError));
 }
 
 class LivoraApp extends StatelessWidget {
-  const LivoraApp({super.key});
+  final Object? startupError;
+
+  const LivoraApp({
+    super.key,
+    this.startupError,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +36,23 @@ class LivoraApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF080B18),
         useMaterial3: true,
       ),
-      home: const HomeScreen(),
+      home: startupError == null
+          ? const HomeScreen()
+          : Scaffold(
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: SelectableText(
+                    'LIVORA Startup Error:\n\n$startupError',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }
