@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "295627517349",
+    "project_id": "livora-d0f8c",
+    "storage_bucket": "livora-d0f8c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:295627517349:android:5d57621ff830b7f6560c4c",
+        "android_client_info": {
+          "package_name": "com.livora.social"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "295627517349-li360rrfjc7dkj12uffld006q7urj13p.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDB1P-qRZcxA-pudpljVxrHETL9bi-yEcs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "295627517349-li360rrfjc7dkj12uffld006q7urj13p.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
