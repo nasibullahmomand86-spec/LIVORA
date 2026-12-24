@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'create_screen.dart';
 import 'explore_screen.dart';
 import 'live_screen.dart';
+import 'messages_screen.dart';
 import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -23,6 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ExploreScreen(),
     CreateScreen(),
     LiveScreen(),
+    MessagesScreen(),
     ProfileScreen(),
   ];
 
@@ -44,51 +46,38 @@ class _HomeScreenState extends State<HomeScreen> {
           screens[2],
           screens[3],
           screens[4],
+          screens[5],
         ],
       ),
       bottomNavigationBar: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF151526),
-          border: const Border(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: const BoxDecoration(
+          color: Color(0xFF151526),
+          border: Border(
             top: BorderSide(color: Colors.white12),
           ),
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _NavItem(
-              icon: Icons.home_rounded,
-              label: 'Home',
-              selected: selectedIndex == 0,
-              onTap: () => changePage(0),
-            ),
-            _NavItem(
-              icon: Icons.explore_outlined,
-              label: 'Explore',
-              selected: selectedIndex == 1,
-              onTap: () => changePage(1),
-            ),
-            _NavItem(
-              icon: Icons.add_circle_outline,
-              label: 'Create',
-              selected: selectedIndex == 2,
-              onTap: () => changePage(2),
-            ),
-            _NavItem(
-              icon: Icons.video_call_outlined,
-              label: 'Live',
-              selected: selectedIndex == 3,
-              onTap: () => changePage(3),
-            ),
-            _NavItem(
-              icon: Icons.person_outline,
-              label: 'Profile',
-              selected: selectedIndex == 4,
-              onTap: () => changePage(4),
-            ),
+            _navItem(Icons.home_rounded, 'Home', 0),
+            _navItem(Icons.explore_outlined, 'Explore', 1),
+            _navItem(Icons.add_circle_outline, 'Create', 2),
+            _navItem(Icons.video_call_outlined, 'Live', 3),
+            _navItem(Icons.mail_outline, 'Messages', 4),
+            _navItem(Icons.person_outline, 'Profile', 5),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _navItem(IconData icon, String label, int index) {
+    return Expanded(
+      child: _NavItem(
+        icon: icon,
+        label: label,
+        selected: selectedIndex == index,
+        onTap: () => changePage(index),
       ),
     );
   }
@@ -123,14 +112,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Colors.white,
                     ),
                   ),
-                  Row(
-                    children: [
-                      _glassIcon(Icons.search),
-                      const SizedBox(width: 12),
-                      _glassIcon(Icons.notifications_none),
-                      const SizedBox(width: 12),
-                      _glassIcon(Icons.mail_outline),
-                    ],
+                  InkWell(
+                    onTap: () => changePage(4),
+                    borderRadius: BorderRadius.circular(14),
+                    child: _glassIcon(Icons.mail_outline),
                   ),
                 ],
               ),
@@ -150,29 +135,32 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 18),
                   _glassCard(
-                    child: Row(
-                      children: [
-                        const CircleAvatar(
-                          radius: 25,
-                          backgroundColor: purple,
-                          child: Icon(
-                            Icons.person,
-                            color: Colors.white,
+                    child: InkWell(
+                      onTap: () => changePage(2),
+                      child: Row(
+                        children: [
+                          const CircleAvatar(
+                            radius: 25,
+                            backgroundColor: purple,
+                            child: Icon(
+                              Icons.person,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            "What's happening today?",
-                            style: TextStyle(color: Colors.white70),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Text(
+                              "What's happening today?",
+                              style: TextStyle(color: Colors.white70),
+                            ),
                           ),
-                        ),
-                        const Icon(
-                          Icons.add_circle,
-                          color: purple,
-                          size: 30,
-                        ),
-                      ],
+                          const Icon(
+                            Icons.add_circle,
+                            color: purple,
+                            size: 30,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 25),
@@ -246,8 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 18),
                         const Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceAround,
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
                             _ActionItem(
                               Icons.favorite_border,
@@ -377,7 +364,7 @@ class _NavItem extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: 9,
+          horizontal: 2,
           vertical: 3,
         ),
         child: Column(
@@ -386,16 +373,18 @@ class _NavItem extends StatelessWidget {
             Icon(
               icon,
               color: selected ? const Color(0xFF9B8CFF) : Colors.white70,
-              size: 23,
+              size: 22,
             ),
             const SizedBox(height: 4),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: selected
                     ? const Color(0xFF9B8CFF)
                     : Colors.white70,
-                fontSize: 10,
+                fontSize: 9,
                 fontWeight:
                     selected ? FontWeight.bold : FontWeight.normal,
               ),
