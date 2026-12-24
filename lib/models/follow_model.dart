@@ -1,8 +1,10 @@
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class LivoraFollow {
   final String followId;
   final String followerId;
   final String followingId;
-
   final String status;
 
   final bool isMutual;
@@ -30,6 +32,7 @@ class LivoraFollow {
 
   factory LivoraFollow.fromJson(Map<String, dynamic> json) {
     DateTime parseDate(dynamic value) {
+      if (value is Timestamp) return value.toDate();
       if (value is DateTime) return value;
       if (value is String) {
         return DateTime.tryParse(value) ?? DateTime.now();
@@ -65,8 +68,9 @@ class LivoraFollow {
       'isFavorite': isFavorite,
       'isNotified': isNotified,
       'isRestricted': isRestricted,
-      'createdAt': createdAt.toIso8601String(),
-      'acceptedAt': acceptedAt?.toIso8601String(),
+      'createdAt': Timestamp.fromDate(createdAt),
+      'acceptedAt':
+          acceptedAt == null ? null : Timestamp.fromDate(acceptedAt!),
     };
   }
 
@@ -95,9 +99,7 @@ class LivoraFollow {
       isNotified: isNotified ?? this.isNotified,
       isRestricted: isRestricted ?? this.isRestricted,
       createdAt: createdAt ?? this.createdAt,
-      acceptedAt: clearAcceptedAt
-          ? null
-          : acceptedAt ?? this.acceptedAt,
+      acceptedAt: clearAcceptedAt ? null : acceptedAt ?? this.acceptedAt,
     );
   }
 }
