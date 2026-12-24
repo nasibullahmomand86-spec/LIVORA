@@ -1,24 +1,23 @@
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class LivoraMessage {
   final String messageId;
   final String conversationId;
   final String senderId;
   final String receiverId;
-
   final String text;
   final String messageType;
   final String mediaUrl;
   final String thumbnailUrl;
-
   final String? replyToMessageId;
   final String? replyToText;
-
   final bool isRead;
   final bool isDelivered;
   final bool isEdited;
   final bool isDeleted;
   final bool isForwarded;
   final bool isPinned;
-
   final DateTime createdAt;
   final DateTime? updatedAt;
   final DateTime? readAt;
@@ -47,6 +46,7 @@ class LivoraMessage {
 
   factory LivoraMessage.fromJson(Map<String, dynamic> json) {
     DateTime parseDate(dynamic value) {
+      if (value is Timestamp) return value.toDate();
       if (value is DateTime) return value;
       if (value is String) {
         return DateTime.tryParse(value) ?? DateTime.now();
@@ -99,9 +99,13 @@ class LivoraMessage {
       'isDeleted': isDeleted,
       'isForwarded': isForwarded,
       'isPinned': isPinned,
-      'createdAt': createdAt.toIso8601String(),
-      'updatedAt': updatedAt?.toIso8601String(),
-      'readAt': readAt?.toIso8601String(),
+      'createdAt': Timestamp.fromDate(createdAt),
+      'updatedAt': updatedAt == null
+          ? null
+          : Timestamp.fromDate(updatedAt!),
+      'readAt': readAt == null
+          ? null
+          : Timestamp.fromDate(readAt!),
     };
   }
 
@@ -152,12 +156,8 @@ class LivoraMessage {
       isForwarded: isForwarded ?? this.isForwarded,
       isPinned: isPinned ?? this.isPinned,
       createdAt: createdAt ?? this.createdAt,
-      updatedAt: clearUpdatedAt
-          ? null
-          : updatedAt ?? this.updatedAt,
-      readAt: clearReadAt
-          ? null
-          : readAt ?? this.readAt,
+      updatedAt: clearUpdatedAt ? null : updatedAt ?? this.updatedAt,
+      readAt: clearReadAt ? null : readAt ?? this.readAt,
     );
   }
 }
