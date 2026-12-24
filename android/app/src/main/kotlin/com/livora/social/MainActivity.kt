@@ -1,4 +1,5 @@
-package com.example.livora
+
+package com.livora.social
 
 import io.flutter.embedding.android.FlutterActivity
 
