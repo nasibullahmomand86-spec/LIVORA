@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 
 class LivoraUser {
   final String id;
@@ -16,11 +15,13 @@ class LivoraUser {
   final int postsCount;
 
   final bool isVerified;
-  final bool isOnline;
   final bool isPrivate;
-  final bool isFollowing;
 
+  // وضعیت‌های مخصوص کاربر مشاهده‌کننده و حضور زنده
+  final bool isFollowing;
+  final bool isOnline;
   final DateTime? lastSeen;
+
   final DateTime createdAt;
 
   const LivoraUser({
@@ -37,9 +38,9 @@ class LivoraUser {
     this.followingCount = 0,
     this.postsCount = 0,
     this.isVerified = false,
-    this.isOnline = false,
     this.isPrivate = false,
     this.isFollowing = false,
+    this.isOnline = false,
     this.lastSeen,
     required this.createdAt,
   });
@@ -58,9 +59,9 @@ class LivoraUser {
     int? followingCount,
     int? postsCount,
     bool? isVerified,
-    bool? isOnline,
     bool? isPrivate,
     bool? isFollowing,
+    bool? isOnline,
     DateTime? lastSeen,
     bool clearLastSeen = false,
     DateTime? createdAt,
@@ -79,14 +80,16 @@ class LivoraUser {
       followingCount: followingCount ?? this.followingCount,
       postsCount: postsCount ?? this.postsCount,
       isVerified: isVerified ?? this.isVerified,
-      isOnline: isOnline ?? this.isOnline,
       isPrivate: isPrivate ?? this.isPrivate,
       isFollowing: isFollowing ?? this.isFollowing,
+      isOnline: isOnline ?? this.isOnline,
       lastSeen: clearLastSeen ? null : lastSeen ?? this.lastSeen,
       createdAt: createdAt ?? this.createdAt,
     );
   }
 
+  // فقط اطلاعات اصلی پروفایل ذخیره می‌شوند.
+  // وضعیت آنلاین و دنبال‌کردن در سرویس‌های جداگانه مدیریت می‌شوند.
   Map<String, dynamic> toJson() {
     return {
       'id': id,
@@ -102,10 +105,7 @@ class LivoraUser {
       'followingCount': followingCount,
       'postsCount': postsCount,
       'isVerified': isVerified,
-      'isOnline': isOnline,
       'isPrivate': isPrivate,
-      'isFollowing': isFollowing,
-      'lastSeen': lastSeen?.toIso8601String(),
       'createdAt': createdAt.toIso8601String(),
     };
   }
@@ -125,16 +125,8 @@ class LivoraUser {
       followingCount: _toInt(json['followingCount']),
       postsCount: _toInt(json['postsCount']),
       isVerified: json['isVerified'] == true,
-      isOnline: json['isOnline'] == true,
       isPrivate: json['isPrivate'] == true,
-      isFollowing: json['isFollowing'] == true,
-      lastSeen: json['lastSeen'] != null
-          ? DateTime.tryParse(json['lastSeen'].toString())
-          : null,
-      createdAt: DateTime.tryParse(
-            json['createdAt']?.toString() ?? '',
-          ) ??
-          DateTime.now(),
+      createdAt: _toDateTime(json['createdAt']) ?? DateTime.now(),
     );
   }
 
@@ -142,6 +134,22 @@ class LivoraUser {
     if (value is int) return value;
     if (value is num) return value.toInt();
     return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static DateTime? _toDateTime(dynamic value) {
+    if (value is DateTime) return value;
+
+    if (value is String) {
+      return DateTime.tryParse(value);
+    }
+
+    // پشتیبانی از Timestamp بدون وابستگی مستقیم به Firebase
+    try {
+      final result = (value as dynamic).toDate();
+      if (result is DateTime) return result;
+    } catch (_) {}
+
+    return null;
   }
 
   bool get hasProfileImage => profileImage.isNotEmpty;
@@ -165,6 +173,8 @@ class LivoraUser {
     if (isOnline) return true;
     if (lastSeen == null) return false;
 
-    return DateTime.now().difference(lastSeen!).inMinutes < 5;
+    final difference = DateTime.now().difference(lastSeen!);
+
+    return !difference.isNegative && difference.inMinutes < 5;
   }
 }
