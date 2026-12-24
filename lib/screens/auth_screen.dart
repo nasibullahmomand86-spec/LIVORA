@@ -41,6 +41,8 @@ class _AuthScreenState extends State<AuthScreen> {
 
     setState(() => isLoading = true);
 
+    User? newlyCreatedUser;
+
     try {
       final auth = FirebaseAuth.instance;
 
@@ -63,30 +65,53 @@ class _AuthScreenState extends State<AuthScreen> {
         final user = credential.user;
 
         if (user == null) {
-          throw Exception('حساب کاربری ساخته نشد.');
+          throw Exception('USER_CREATION_FAILED');
         }
+
+        newlyCreatedUser = user;
 
         await user.updateDisplayName(fullName);
 
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .set({
-          'id': user.uid,
-          'username': username,
-          'fullName': fullName,
-          'bio': '',
-          'profileImage': '',
-          'coverImage': '',
-          'country': 'Afghanistan',
-          'language': 'fa',
-          'followersCount': 0,
-          'followingCount': 0,
-          'postsCount': 0,
-          'isVerified': false,
-          'isPrivate': false,
-          'createdAt': FieldValue.serverTimestamp(),
+        final firestore = FirebaseFirestore.instance;
+
+        final usernameRef =
+            firestore.collection('usernames').doc(username);
+
+        final userRef =
+            firestore.collection('users').doc(user.uid);
+
+        await firestore.runTransaction((transaction) async {
+          final existingUsername =
+              await transaction.get(usernameRef);
+
+          if (existingUsername.exists) {
+            throw Exception('USERNAME_TAKEN');
+          }
+
+          transaction.set(usernameRef, {
+            'uid': user.uid,
+            'username': username,
+          });
+
+          transaction.set(userRef, {
+            'id': user.uid,
+            'username': username,
+            'fullName': fullName,
+            'bio': '',
+            'profileImage': '',
+            'coverImage': '',
+            'country': 'Afghanistan',
+            'language': 'fa',
+            'followersCount': 0,
+            'followingCount': 0,
+            'postsCount': 0,
+            'isVerified': false,
+            'isPrivate': false,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
         });
+
+        newlyCreatedUser = null;
       }
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -98,7 +123,7 @@ class _AuthScreenState extends State<AuthScreen> {
           message = 'این ایمیل قبلاً ثبت شده است.';
           break;
         case 'invalid-email':
-          message = 'ایمیل واردشده معتبر نیست.';
+          message = 'ایمیل معتبر نیست.';
           break;
         case 'weak-password':
           message = 'رمز عبور ضعیف است.';
@@ -112,25 +137,39 @@ class _AuthScreenState extends State<AuthScreen> {
           message = 'اتصال اینترنت را بررسی کنید.';
           break;
         case 'too-many-requests':
-          message = 'تلاش‌های زیاد انجام شده است. کمی بعد دوباره امتحان کنید.';
+          message = 'تلاش‌های زیاد انجام شده است. بعداً امتحان کنید.';
           break;
         default:
-          message = 'خطا رخ داد: ${e.message ?? e.code}';
+          message = 'خطا: ${e.message ?? e.code}';
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
     } catch (e) {
+      if (newlyCreatedUser != null) {
+        try {
+          await newlyCreatedUser.delete();
+        } catch (_) {}
+      }
+
       if (!mounted) return;
+
+      final errorText = e.toString();
+
+      String message;
+
+      if (errorText.contains('USERNAME_TAKEN')) {
+        message = 'این نام کاربری قبلاً گرفته شده است.';
+      } else {
+        message =
+            'ثبت‌نام کامل نشد. اتصال اینترنت و قوانین Firestore را بررسی کنید.';
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'حساب ساخته شد، اما ذخیره پروفایل موفق نشد. '
-            'لطفاً اتصال اینترنت و قوانین دیتابیس را بررسی کنید. ($e)',
-          ),
-          duration: const Duration(seconds: 7),
+          content: Text(message),
+          duration: const Duration(seconds: 6),
         ),
       );
     } finally {
@@ -259,8 +298,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       label: 'نام کاربری',
                       icon: Icons.alternate_email,
                       validator: (value) {
-                        final username =
-                            value?.trim() ?? '';
+                        final username = value?.trim() ?? '';
 
                         if (!RegExp(
                           r'^[a-zA-Z0-9_]{3,20}$',
