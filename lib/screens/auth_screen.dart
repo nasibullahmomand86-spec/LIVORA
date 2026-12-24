@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -13,6 +14,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -27,6 +29,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -47,15 +50,43 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _passwordController.text,
         );
       } else {
+        final fullName = _nameController.text.trim();
+        final username =
+            _usernameController.text.trim().toLowerCase();
+
         final credential =
             await auth.createUserWithEmailAndPassword(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
 
-        await credential.user?.updateDisplayName(
-          _nameController.text.trim(),
-        );
+        final user = credential.user;
+
+        if (user == null) {
+          throw Exception('حساب کاربری ساخته نشد.');
+        }
+
+        await user.updateDisplayName(fullName);
+
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .set({
+          'id': user.uid,
+          'username': username,
+          'fullName': fullName,
+          'bio': '',
+          'profileImage': '',
+          'coverImage': '',
+          'country': 'Afghanistan',
+          'language': 'fa',
+          'followersCount': 0,
+          'followingCount': 0,
+          'postsCount': 0,
+          'isVerified': false,
+          'isPrivate': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       }
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -94,7 +125,13 @@ class _AuthScreenState extends State<AuthScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('خطا رخ داد: $e')),
+        SnackBar(
+          content: Text(
+            'حساب ساخته شد، اما ذخیره پروفایل موفق نشد. '
+            'لطفاً اتصال اینترنت و قوانین دیتابیس را بررسی کنید. ($e)',
+          ),
+          duration: const Duration(seconds: 7),
+        ),
       );
     } finally {
       if (mounted) {
@@ -142,7 +179,7 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Colors.white12),
+          borderSide: const BorderSide(color: Colors.white12),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -207,12 +244,34 @@ class _AuthScreenState extends State<AuthScreen> {
                       label: 'نام کامل',
                       icon: Icons.person_outline,
                       validator: (value) {
-                        if (value == null || value.trim().length < 2) {
+                        if (value == null ||
+                            value.trim().length < 2) {
                           return 'نام خود را درست وارد کنید.';
                         }
                         return null;
                       },
                     ),
+
+                    const SizedBox(height: 16),
+
+                    buildField(
+                      controller: _usernameController,
+                      label: 'نام کاربری',
+                      icon: Icons.alternate_email,
+                      validator: (value) {
+                        final username =
+                            value?.trim() ?? '';
+
+                        if (!RegExp(
+                          r'^[a-zA-Z0-9_]{3,20}$',
+                        ).hasMatch(username)) {
+                          return '۳ تا ۲۰ حرف انگلیسی، عدد یا زیرخط وارد کنید.';
+                        }
+
+                        return null;
+                      },
+                    ),
+
                     const SizedBox(height: 16),
                   ],
 
@@ -223,8 +282,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     keyboard: TextInputType.emailAddress,
                     validator: (value) {
                       if (value == null ||
-                          !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                              .hasMatch(value.trim())) {
+                          !RegExp(
+                            r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                          ).hasMatch(value.trim())) {
                         return 'یک ایمیل معتبر وارد کنید.';
                       }
                       return null;
@@ -248,6 +308,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
                   if (!isLogin) ...[
                     const SizedBox(height: 16),
+
                     TextFormField(
                       controller: _confirmPasswordController,
                       obscureText: hidePassword,
