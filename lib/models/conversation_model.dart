@@ -1,24 +1,22 @@
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class LivoraConversation {
   final String conversationId;
   final List<String> participantIds;
-
   final String title;
   final String conversationType;
   final String imageUrl;
-
   final String lastMessageId;
   final String lastMessageText;
   final String lastMessageSenderId;
   final DateTime? lastMessageAt;
-
   final int unreadCount;
-
   final bool isGroup;
   final bool isMuted;
   final bool isPinned;
   final bool isArchived;
   final bool isBlocked;
-
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -44,6 +42,7 @@ class LivoraConversation {
 
   factory LivoraConversation.fromJson(Map<String, dynamic> json) {
     DateTime parseDate(dynamic value) {
+      if (value is Timestamp) return value.toDate();
       if (value is DateTime) return value;
       if (value is String) {
         return DateTime.tryParse(value) ?? DateTime.now();
@@ -99,15 +98,19 @@ class LivoraConversation {
       'lastMessageId': lastMessageId,
       'lastMessageText': lastMessageText,
       'lastMessageSenderId': lastMessageSenderId,
-      'lastMessageAt': lastMessageAt?.toIso8601String(),
+      'lastMessageAt': lastMessageAt == null
+          ? null
+          : Timestamp.fromDate(lastMessageAt!),
       'unreadCount': unreadCount,
       'isGroup': isGroup,
       'isMuted': isMuted,
       'isPinned': isPinned,
       'isArchived': isArchived,
       'isBlocked': isBlocked,
-      'createdAt': createdAt.toIso8601String(),
-      'updatedAt': updatedAt?.toIso8601String(),
+      'createdAt': Timestamp.fromDate(createdAt),
+      'updatedAt': updatedAt == null
+          ? null
+          : Timestamp.fromDate(updatedAt!),
     };
   }
 
