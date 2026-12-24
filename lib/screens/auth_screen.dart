@@ -21,6 +21,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   bool isLogin = true;
   bool isLoading = false;
+  bool isResetting = false;
   bool hidePassword = true;
 
   static const Color purple = Color(0xFF9B8CFF);
@@ -34,6 +35,63 @@ class _AuthScreenState extends State<AuthScreen> {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  void showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 5),
+      ),
+    );
+  }
+
+  Future<void> resetPassword() async {
+    final email = _emailController.text.trim();
+
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+        .hasMatch(email)) {
+      showMessage('ابتدا ایمیل معتبر خود را وارد کنید.');
+      return;
+    }
+
+    setState(() => isResetting = true);
+
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(
+        email: email,
+      );
+
+      showMessage(
+        'اگر این ایمیل حسابی داشته باشد، لینک بازیابی رمز برایش ارسال می‌شود. ایمیل خود را بررسی کنید.',
+      );
+    } on FirebaseAuthException catch (e) {
+      String message;
+
+      switch (e.code) {
+        case 'invalid-email':
+          message = 'ایمیل معتبر نیست.';
+          break;
+        case 'network-request-failed':
+          message = 'اتصال اینترنت را بررسی کنید.';
+          break;
+        case 'too-many-requests':
+          message = 'درخواست‌های زیاد انجام شده است. بعداً امتحان کنید.';
+          break;
+        default:
+          message = 'ارسال ایمیل بازیابی موفق نشد.';
+      }
+
+      showMessage(message);
+    } catch (_) {
+      showMessage('خطا در ارسال ایمیل بازیابی.');
+    } finally {
+      if (mounted) {
+        setState(() => isResetting = false);
+      }
+    }
   }
 
   Future<void> submit() async {
@@ -143,9 +201,7 @@ class _AuthScreenState extends State<AuthScreen> {
           message = 'خطا: ${e.message ?? e.code}';
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      showMessage(message);
     } catch (e) {
       if (newlyCreatedUser != null) {
         try {
@@ -157,21 +213,13 @@ class _AuthScreenState extends State<AuthScreen> {
 
       final errorText = e.toString();
 
-      String message;
-
       if (errorText.contains('USERNAME_TAKEN')) {
-        message = 'این نام کاربری قبلاً گرفته شده است.';
+        showMessage('این نام کاربری قبلاً گرفته شده است.');
       } else {
-        message =
-            'ثبت‌نام کامل نشد. اتصال اینترنت و قوانین Firestore را بررسی کنید.';
+        showMessage(
+          'ثبت‌نام کامل نشد. اتصال اینترنت و قوانین Firestore را بررسی کنید.',
+        );
       }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(seconds: 6),
-        ),
-      );
     } finally {
       if (mounted) {
         setState(() => isLoading = false);
@@ -376,12 +424,39 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ],
 
-                  const SizedBox(height: 26),
+                  if (isLogin) ...[
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed:
+                            isLoading || isResetting
+                                ? null
+                                : resetPassword,
+                        child: isResetting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: purple,
+                                ),
+                              )
+                            : const Text(
+                                'رمز عبور را فراموش کرده‌اید؟',
+                                style: TextStyle(color: purple),
+                              ),
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 20),
 
                   SizedBox(
                     height: 54,
                     child: ElevatedButton(
-                      onPressed: isLoading ? null : submit,
+                      onPressed: isLoading || isResetting
+                          ? null
+                          : submit,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: purple,
                         foregroundColor: background,
@@ -406,12 +481,14 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 20),
 
                   TextButton(
-                    onPressed: isLoading
+                    onPressed: isLoading || isResetting
                         ? null
                         : () {
                             setState(() {
                               isLogin = !isLogin;
                               _formKey.currentState?.reset();
+                              _passwordController.clear();
+                              _confirmPasswordController.clear();
                             });
                           },
                     child: Text(
